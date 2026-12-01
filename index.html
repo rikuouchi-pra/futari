@@ -1477,6 +1477,11 @@ li.just-done .text{opacity:.55;transition:opacity .2s}
 .tt-bar .mv-ch{flex-wrap:wrap}
 body:has(.tt-bar) #toast,body.nav-flick:has(.tt-bar) #toast{bottom:auto!important;top:calc(env(safe-area-inset-top,0px) + 64px)!important}
 .pm-h .pm-tot th,.pm-h .pm-tot td{border-bottom:2px solid var(--line)}.pm-h .pm-tot b{font-size:1.05em}
+/* v371: 何日かにまたがる予定の帯は、どの日も同じ高さの1行（名前を表示）にそろえる。帯をタップでその場で編集 */
+#grid .impr.rg{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;height:15px!important;max-height:15px!important;line-height:13px!important;display:block!important;-webkit-line-clamp:unset!important}
+#grid .impr.rg-m,#grid .impr.rg-e{text-align:left;padding-left:4px}
+#grid .impr.rg-m .impic,#grid .impr.rg-e .impic{display:none}
+#grid .impr[data-impedit]{cursor:pointer}
 /* v203: カレンダーのマスを整理（日付・天気・ごみを1行に、重なりをなくす） */
 #grid .day{padding:3px 2px 4px;gap:3px;align-items:center;min-height:64px;overflow:hidden}
 #grid .dtop{display:flex;align-items:center;justify-content:space-between;width:100%;height:20px;padding:0 1px;box-sizing:border-box}
@@ -2880,7 +2885,7 @@ const ORDER_GAP=new Set(["task","cal","future"]); /* ふたり: 話す | 日々 
 const layerOf=v=>LAYER_TABS.me.includes(v)?"me":"us";
 let ORDER=LAYER_TABS.us;
 const PRIVATE=new Set(["pitems","habits","reflect","blocks","gsync"]);
-const APP_VERSION="370";
+const APP_VERSION="371";
 const WHO_KEYS=["both","h","w"];
 const KINDS={chore:{label:"家事",c:"--future"},topic:{label:"議題",c:"--talk"},task:{label:"やること",c:"--task"},shop:{label:"買い物",c:"--shop"},trouble:{label:"困りごと",c:"--trouble"},caution:{label:"注意",c:"--caution"},event:{label:"ふたりの予定",c:"--cal",both:1},plan:{label:"将来",c:"--future"},spend:{label:"出費",c:"--shop"},recur:{label:"毎月の支払い・貯金",c:"--habit"},goal:{label:"貯金の目標",c:"--habit"},
   ptask:{label:"じぶんのタスク",c:"--task",me:1},pshop:{label:"じぶんの買い物",c:"--shop",me:1},habit:{label:"習慣",c:"--habit",me:1},pwish:{label:"やりたいこと",c:"--future",me:1},block:{label:"時間の予定",c:"--cal",me:1},rtask:{label:"繰り返しのタスク",c:"--task"},gevent:{label:"Googleの予定",c:"--muted",me:1}};
@@ -4375,7 +4380,11 @@ function pschedDayHTML(byDay){ const t=today(), me=myRole(), ot=otherRole(); let
   return ttEdSheetHTML()+h; }
 /* v271: タイムテーブルの「詳しく編集」はその場で下から出る編集シートで（一覧が折りたたみの中にあり、編集欄が見えていなかった） */
 function ttEdRow(c,x){ if(c==="events") return eventRow(x); if(c==="blocks") return blockRow(x); if(c==="chores") return choreRow(x); if(c==="habits") return habitRow(x);
-  if(c==="items"||c==="pitems") return isRecItem(x)?habitRow(x):itemRow(x,true,c); if(c==="plans") return planRow(x,true); if(c==="topics") return topicRow(x); return ""; }
+  if(c==="items"||c==="pitems") return isRecItem(x)?habitRow(x):itemRow(x,true,c); if(c==="plans") return planRow(x,true); if(c==="topics") return topicRow(x); if(c==="cautions") return cautionRow(x); return ""; }
+/* v371: カレンダーから、どのアイテムもその場（下から出る編集シート）で編集する。シートで出せない種類だけ、そのタブへ移って編集 */
+function calEdit(c,id){ const x=(state[c]||[]).find(i=>i.id===id); if(!x){ toast("元の項目が見つかりません"); return; }
+  if(ttEdRow(c,x)){ state.ttEd={c,id}; startEdit(c,id); if(document.querySelector(".ted-sheet #editText")||document.querySelector(".ted-sheet .edit")){ setTimeout(()=>{ const t=document.querySelector(".ted-sheet #editText"); if(t) t.focus({preventScroll:true}); },80); return; } state.ttEd=null; }
+  openEdit(c,id); }
 function ttEdSheetHTML(){ const E=state.ttEd, ed=state.editing; if(!E||!ed||ed.c!==E.c||ed.id!==E.id) return ""; const x=(state[E.c]||[]).find(i=>i.id===E.id); if(!x) return "";
   const row=ttEdRow(E.c,x); if(!row) return "";
   return `<div class="ted-ov" aria-hidden="true"></div><div class="ted-sheet" role="dialog" aria-label="予定を編集"><div class="ted-h"><b>編集</b><span class="who">外をタップで保存して閉じる</span></div><ul class="list">${row}</ul></div>`; }
@@ -5217,8 +5226,8 @@ function calCells(start,count,curMonth,byDay,diaryDays,selOn){
     const its=list.filter(o=>o.c==="items"||o.c==="pitems").sort((a,b)=>a.x.list<b.x.list?1:-1);
     const dots=(cau?'<span class="mk c"></span>':"")+(pl?'<span class="mk p"></span>':"")+its.slice(0,Math.max(0,2-(cau?1:0)-(pl?1:0))).map(o=>`<span class="mk ${o.x.list==="shop"?"s":""} ${o.x.done?"done":s<t?"over":""}"></span>`).join("")+(diaryDays.has(s)?'<span class="mk d"></span>':"");
     const IM=IMP[s]||[], imIds=new Set(IM.map(o=>o.id)), evs=list.filter(o=>o.c==="events"&&!imIds.has(o.x.id)), rest=list.length-evs.length-IM.filter(o=>o.c==="events").length;
-    const impl=IM.length?IM.slice(0,3).map(o=>`<span class="impr ${o.pos?"rg rg-"+o.pos:""}" style="${typeof impSty==="function"?impSty(o.col):""}" title="${esc(o.t)}">${o.pos&&o.pos!=="s"&&d.getDay()!==0?"→":`<i class="impic" aria-hidden="true">${o.ic}</i>${esc(o.t)}`}</span>`).join("")+(IM.length>3?`<span class="impr more">+${IM.length-3}</span>`:""):"";
-    const evl=evs.length?evs.slice(0,3).map(o=>`<span class="evl" title="${esc(o.x.text)}">${esc(o.x.text)}</span>`).join("")+(evs.length>3?`<span class="evl more">+${evs.length-3}</span>`:""):"";
+    const impl=IM.length?IM.slice(0,3).map(o=>`<span class="impr ${o.pos?"rg rg-"+o.pos:""}" style="${typeof impSty==="function"?impSty(o.col):""}" title="${esc(o.t)}" data-impedit="${o.c}|${esc(o.id)}|${s}"><i class="impic" aria-hidden="true">${o.ic}</i>${esc(o.t)}</span>`).join("")+(IM.length>3?`<span class="impr more">+${IM.length-3}</span>`:""):"";
+    const evl=evs.length?evs.slice(0,3).map(o=>`<span class="evl" title="${esc(o.x.text)}" data-impedit="events|${esc(o.x.id)}|${s}">${esc(o.x.text)}</span>`).join("")+(evs.length>3?`<span class="evl more">+${evs.length-3}</span>`:""):"";
     const more=rest>2?`<span class="more-n">+${rest-2}</span>`:"";
     const sh=shiftOf("h",s), sw_=shiftOf("w",s), off=offState(s);
     cells+=`<button style="${IM.length&&typeof impSty==="function"?impSty(IM[0].col):""}" class="day ${off} ${curMonth>=0&&d.getMonth()!==curMonth?"out":""} ${d.getDay()===0||jpHolName(s)?"sun":d.getDay()===6?"sat":""} ${jpHolName(s)?"hol":""} ${s===t?"today":""} ${s===state.sel&&selOn?"sel":""} ${IM.length&&!(curMonth>=0&&d.getMonth()!==curMonth)?`imp ${s>=t&&dDiff(s,t)<=1?"imp-soon":""} ${s<t?"imp-past":""}`:""}" data-day="${s}" title="${esc(jpHolName(s))}" aria-label="${jpDate(s)} ${esc(jpHolName(s))} ${esc(nameOf("h"))}${SHIFT_NAME[sh]||"未入力"} ${esc(nameOf("w"))}${SHIFT_NAME[sw_]||"未入力"} ${list.length}件${off==="both"?" ふたり休み":""}">
@@ -8097,6 +8106,7 @@ if(typeof window!=="undefined"&&typeof render==="function"){ const _r361=render;
 function ttBc(o){ const k=o&&o.x&&(typeof ttColOf==="function"?ttColOf(o.c,o.x):o.x.ttCol), p=k&&typeof IMP_PAL!=="undefined"&&IMP_PAL.find(x=>x[0]===k); return p?p[2]:`var(--${o.col})`; }
 if(typeof document!=="undefined") document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest(".tt-bar [data-ttcol]"); if(!b) return; e.preventDefault(); e.stopPropagation(); const o=ttSelEntry(state.sel); if(!o||!o.x||!state[o.c]) return; const k=b.dataset.ttcol||null, ch={ttCol:k}; if(["items","pitems","events","plans","cautions"].includes(o.c)){ ch.imp=!!k; ch.impCol=k; } /* v368: 色で強調はカレンダー（月の表示）の強調も同じ色で */ applyLocal(o.c,o.x.id,ch); Object.assign(o.x,ch); dupd(o.c,o.x.id,ch); haptic("tick"); toast(k?"タイムテーブルとカレンダーで強調します":"強調をやめました"); render(); },true);
 function ttColOf(c,x){ if(!x) return ""; if(x.ttCol) return x.ttCol; if(x.ttCol===null) return ""; return ["items","pitems","events","plans","cautions"].includes(c)&&x.imp===true&&x.impCol?x.impCol:""; }
+if(typeof document!=="undefined") document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("#grid [data-impedit]"); if(!b||(state.paint&&state.paint.on)) return; e.preventDefault(); e.stopPropagation(); const [c,id,d]=b.dataset.impedit.split("|"); if(!c||!id||!(state[c]||[]).some(x=>x.id===id)) return; haptic("tick"); if(d&&state.sel!==d) state.sel=d; calEdit(c,id); },true);
 function viewDay(){
   if(state.dayView==="review") return dayModeSeg()+reviewHTML();
   const d=state.dayDate||dayNow(),all=duoActivityEntries(d),role=state.dayRole||'all',kind=state.dayKind||'all',mode=state.dayMode||'all';
