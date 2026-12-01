@@ -2885,7 +2885,7 @@ const ORDER_GAP=new Set(["task","cal","future"]); /* ふたり: 話す | 日々 
 const layerOf=v=>LAYER_TABS.me.includes(v)?"me":"us";
 let ORDER=LAYER_TABS.us;
 const PRIVATE=new Set(["pitems","habits","reflect","blocks","gsync"]);
-const APP_VERSION="371";
+const APP_VERSION="372";
 const WHO_KEYS=["both","h","w"];
 const KINDS={chore:{label:"家事",c:"--future"},topic:{label:"議題",c:"--talk"},task:{label:"やること",c:"--task"},shop:{label:"買い物",c:"--shop"},trouble:{label:"困りごと",c:"--trouble"},caution:{label:"注意",c:"--caution"},event:{label:"ふたりの予定",c:"--cal",both:1},plan:{label:"将来",c:"--future"},spend:{label:"出費",c:"--shop"},recur:{label:"毎月の支払い・貯金",c:"--habit"},goal:{label:"貯金の目標",c:"--habit"},
   ptask:{label:"じぶんのタスク",c:"--task",me:1},pshop:{label:"じぶんの買い物",c:"--shop",me:1},habit:{label:"習慣",c:"--habit",me:1},pwish:{label:"やりたいこと",c:"--future",me:1},block:{label:"時間の予定",c:"--cal",me:1},rtask:{label:"繰り返しのタスク",c:"--task"},gevent:{label:"Googleの予定",c:"--muted",me:1}};
@@ -8726,7 +8726,7 @@ function personMonthHTML(ym,rs){ const R=["w","h"], banks=[...new Set(rs.map(r=>
     <div class="pm-rem">${R.map(role=>`<span class="${rem(role)?"due":"ok"}">${esc(nameOf(role))} ${rem(role)?`あと ${yen(rem(role))}`:"完了 ✓"}</span>`).join("")}</div></div>`; }
 /* 月別×人別の実績（直近12か月） */
 function personHistHTML(ym){ const months=[...Array(12)].map((_,i)=>ymAdd(ym,-i)), R=["w","h"], TS={w:0,h:0}, TP={w:0,h:0}; /* v370: 人ごとの未払い合計 */
-  const row=m=>{ const rs=byWho(state.recur).filter(r=>rActive(r,m)&&m>=recurStart(r)&&!(rPaid(r,m)||{}).skip); if(!rs.length) return ""; return `<tr data-rhym="${m}"><th>${Number(m.slice(0,4))!==Number(ym.slice(0,4))?m.slice(2,4)+"/":""}${Number(m.slice(5))}月</th>${R.map(role=>{ const e=rs.reduce((a,r)=>a+rShare(r,role),0), p=rs.reduce((a,r)=>a+rPaidBy(r,m,role),0), sh=rs.reduce((a,r)=>a+rShortBy(r,m,role),0); TS[role]+=sh; TP[role]+=p; return `<td class="${sh?"pm-due":p>=e-1&&e?"pm-ok":""}"><b>${yen(Math.round(p))}</b><small>${sh?`未払い ${yen(sh)}`:`/ ${yen(Math.round(e))}`}</small></td>`; }).join("")}</tr>`; };
+  const row=m=>{ const rs=byWho(state.recur).filter(r=>rActive(r,m)&&m>=recurStart(r)&&!(rPaid(r,m)||{}).skip); if(!rs.length) return ""; return `<tr data-rhym="${m}"><th>${Number(m.slice(0,4))!==Number(ym.slice(0,4))?m.slice(2,4)+"/":""}${Number(m.slice(5))}月</th>${R.map(role=>{ const e=rs.reduce((a,r)=>a+rShare(r,role),0), p=rs.reduce((a,r)=>a+rPaidBy(r,m,role),0), sh=rs.reduce((a,r)=>a+rShortBy(r,m,role),0), rem=Math.max(0,Math.round(e-p)), nd=Math.max(0,rem-sh); TS[role]+=rem; TP[role]+=p; /* v372: 未払い＝予定額−払った額（期日前の分も含める。期日前の分は「うち期日前」で分けて表示） */ return `<td class="${rem?"pm-due":p>=e-1&&e?"pm-ok":""}"><b>${yen(Math.round(p))}</b><small>${rem?`未払い ${yen(rem)}${nd?`<br>うち期日前 ${yen(nd)}`:""}`:`/ ${yen(Math.round(e))}`}</small></td>`; }).join("")}</tr>`; };
   const body=months.map(row).join(""), tot=`<tr class="pm-sum pm-tot"><th>未払い<br>合計</th>${R.map(role=>`<td class="${TS[role]?"pm-due":"pm-ok"}"><b>${TS[role]?yen(Math.round(TS[role])):"なし ✓"}</b><small>払った計 ${yen(Math.round(TP[role]))}</small></td>`).join("")}</tr>`;
   return body?`<div class="chart pm"><h3>月別の振込実績（人別）</h3><div class="pm-rem">${R.map(role=>`<span class="${TS[role]?"due":"ok"}">${esc(nameOf(role))} ${TS[role]?`未払い合計 ${yen(Math.round(TS[role]))}`:"未払いなし ✓"}</span>`).join("")}</div><table class="pm-t pm-h"><thead><tr><th></th>${R.map(r=>`<th>${esc(nameOf(r))}</th>`).join("")}</tr></thead><tbody>${tot}${body}</tbody></table><div class="who">行をタップでその月を開き、人ごとに直せます</div></div>`:""; }
 /* v200: 予定額に対して払えていない額（期日が来た月だけ） */
